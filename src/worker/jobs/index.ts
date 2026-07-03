@@ -1,5 +1,6 @@
 import type { JobDefinition } from "./types";
 import { classifyOpportunitiesJob } from "./classify-opportunities";
+import { draftContentJob } from "./draft-content";
 import { discoverSubredditsJob } from "./discover-subreddits";
 import { fetchSubRulesJob } from "./fetch-sub-rules";
 import { generateKeywordsJob } from "./generate-keywords";
@@ -17,4 +18,5 @@ export const jobs: JobDefinition<any>[] = [
   pollNewPostsJob,
   searchRedditJob,
   classifyOpportunitiesJob,
+  draftContentJob,
 ];
