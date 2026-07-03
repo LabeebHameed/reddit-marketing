@@ -23,6 +23,7 @@ export const QUEUES = {
   postContent: "post-content",
   trackEngagement: "track-engagement",
   decideFollowups: "decide-followups",
+  autopilotSweep: "autopilot-sweep",
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

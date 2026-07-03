@@ -1,4 +1,5 @@
 import type { JobDefinition } from "./types";
+import { autopilotSweepJob } from "./autopilot-sweep";
 import { classifyOpportunitiesJob } from "./classify-opportunities";
 import { decideFollowupsJob } from "./decide-followups";
 import { draftContentJob } from "./draft-content";
@@ -25,4 +26,5 @@ export const jobs: JobDefinition<any>[] = [
   postContentJob,
   trackEngagementJob,
   decideFollowupsJob,
+  autopilotSweepJob,
 ];
