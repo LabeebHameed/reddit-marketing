@@ -11,12 +11,20 @@ async function main() {
   boss.on("error", (err) => console.error("[pg-boss]", err));
   await boss.start();
 
+  // Create every known queue up-front so cross-job sends never hit a missing queue.
+  const { QUEUES } = await import("./jobs/types");
+  for (const queueName of Object.values(QUEUES)) {
+    await boss.createQueue(queueName, { retryLimit: 3, retryDelay: 30, retryBackoff: true });
+  }
+
   for (const job of jobs) {
-    await boss.createQueue(job.name, {
-      retryLimit: job.queueOptions?.retryLimit ?? 3,
-      retryDelay: job.queueOptions?.retryDelay ?? 30,
-      retryBackoff: job.queueOptions?.retryBackoff ?? true,
-    });
+    if (job.queueOptions) {
+      await boss.createQueue(job.name, {
+        retryLimit: job.queueOptions.retryLimit ?? 3,
+        retryDelay: job.queueOptions.retryDelay ?? 30,
+        retryBackoff: job.queueOptions.retryBackoff ?? true,
+      });
+    }
     if (job.cron) {
       await boss.schedule(job.name, job.cron);
     }
