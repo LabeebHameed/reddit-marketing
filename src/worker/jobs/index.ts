@@ -5,6 +5,7 @@ import { discoverSubredditsJob } from "./discover-subreddits";
 import { fetchSubRulesJob } from "./fetch-sub-rules";
 import { generateKeywordsJob } from "./generate-keywords";
 import { pollNewPostsJob } from "./poll-new-posts";
+import { postContentJob } from "./post-content";
 import { searchRedditJob } from "./search-reddit";
 
 /**
@@ -19,4 +20,5 @@ export const jobs: JobDefinition<any>[] = [
   searchRedditJob,
   classifyOpportunitiesJob,
   draftContentJob,
+  postContentJob,
 ];

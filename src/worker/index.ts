@@ -12,19 +12,21 @@ async function main() {
   await boss.start();
 
   // Create every known queue up-front so cross-job sends never hit a missing queue.
+  // createQueue is ON CONFLICT DO NOTHING, so follow with updateQueue to apply
+  // per-job options to queues that already exist from a previous boot.
   const { QUEUES } = await import("./jobs/types");
+  const optionsByQueue = new Map(jobs.filter((j) => j.queueOptions).map((j) => [j.name, j.queueOptions!]));
   for (const queueName of Object.values(QUEUES)) {
-    await boss.createQueue(queueName, { retryLimit: 3, retryDelay: 30, retryBackoff: true });
+    const opts = {
+      retryLimit: optionsByQueue.get(queueName)?.retryLimit ?? 3,
+      retryDelay: optionsByQueue.get(queueName)?.retryDelay ?? 30,
+      retryBackoff: optionsByQueue.get(queueName)?.retryBackoff ?? true,
+    };
+    await boss.createQueue(queueName, opts);
+    await boss.updateQueue(queueName, opts);
   }
 
   for (const job of jobs) {
-    if (job.queueOptions) {
-      await boss.createQueue(job.name, {
-        retryLimit: job.queueOptions.retryLimit ?? 3,
-        retryDelay: job.queueOptions.retryDelay ?? 30,
-        retryBackoff: job.queueOptions.retryBackoff ?? true,
-      });
-    }
     if (job.cron) {
       await boss.schedule(job.name, job.cron);
     }
