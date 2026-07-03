@@ -10,7 +10,9 @@ import { QUEUES } from "@/worker/jobs/types";
 /** Approves a draft (optionally with user edits) and queues it for posting. */
 export async function approveDraft(draftId: string, editedContent?: string) {
   const draft = await db.query.drafts.findFirst({ where: eq(tables.drafts.id, draftId) });
-  if (!draft || !draft.opportunityId) throw new Error("Draft not found");
+  if (!draft || (!draft.opportunityId && !draft.incomingReplyId)) {
+    throw new Error("Draft not found");
+  }
 
   await db
     .update(tables.drafts)
@@ -22,16 +24,23 @@ export async function approveDraft(draftId: string, editedContent?: string) {
     })
     .where(eq(tables.drafts.id, draftId));
 
-  await db
-    .update(tables.opportunities)
-    .set({ status: "queued", updatedAt: new Date() })
-    .where(eq(tables.opportunities.id, draft.opportunityId));
-
-  await enqueue(
-    QUEUES.postContent,
-    { opportunityId: draft.opportunityId },
-    { singletonKey: draft.opportunityId },
-  );
+  if (draft.opportunityId) {
+    await db
+      .update(tables.opportunities)
+      .set({ status: "queued", updatedAt: new Date() })
+      .where(eq(tables.opportunities.id, draft.opportunityId));
+    await enqueue(
+      QUEUES.postContent,
+      { opportunityId: draft.opportunityId },
+      { singletonKey: draft.opportunityId },
+    );
+  } else if (draft.incomingReplyId) {
+    await enqueue(
+      QUEUES.postContent,
+      { followupForReplyId: draft.incomingReplyId },
+      { singletonKey: `followup-${draft.incomingReplyId}` },
+    );
+  }
 
   await audit("draft.approved", { entityType: "draft", entityId: draftId });
   revalidatePath("/queue");
@@ -52,11 +61,18 @@ export async function regenerateDraft(draftId: string) {
 
 export async function rejectDraft(draftId: string, reason = "rejected by user") {
   const draft = await db.query.drafts.findFirst({ where: eq(tables.drafts.id, draftId) });
-  if (!draft?.opportunityId) return;
-  await db
-    .update(tables.opportunities)
-    .set({ status: "skipped", skipReason: reason, updatedAt: new Date() })
-    .where(eq(tables.opportunities.id, draft.opportunityId));
+  if (!draft) return;
+  if (draft.opportunityId) {
+    await db
+      .update(tables.opportunities)
+      .set({ status: "skipped", skipReason: reason, updatedAt: new Date() })
+      .where(eq(tables.opportunities.id, draft.opportunityId));
+  } else if (draft.incomingReplyId) {
+    await db
+      .update(tables.incomingReplies)
+      .set({ status: "ignored", needsFollowup: false, followupReason: reason, updatedAt: new Date() })
+      .where(eq(tables.incomingReplies.id, draft.incomingReplyId));
+  }
   await audit("draft.rejected", { entityType: "draft", entityId: draftId });
   revalidatePath("/queue");
   revalidatePath("/opportunities");

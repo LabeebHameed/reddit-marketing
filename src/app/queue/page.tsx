@@ -38,6 +38,34 @@ export default async function QueuePage() {
     .orderBy(desc(tables.drafts.createdAt))
     .limit(50);
 
+  const followupRows = await db
+    .select({
+      draftId: tables.drafts.id,
+      content: tables.drafts.content,
+      contentEdited: tables.drafts.contentEdited,
+      confidence: tables.drafts.confidence,
+      version: tables.drafts.version,
+      modelUsed: tables.drafts.modelUsed,
+      replyAuthor: tables.incomingReplies.author,
+      replyBody: tables.incomingReplies.body,
+      ourContent: tables.postedContent.content,
+      permalink: tables.postedContent.permalink,
+      subName: tables.subreddits.name,
+      ruleSummary: tables.subreddits.ruleSummary,
+      productName: tables.products.name,
+    })
+    .from(tables.drafts)
+    .innerJoin(tables.incomingReplies, eq(tables.drafts.incomingReplyId, tables.incomingReplies.id))
+    .innerJoin(
+      tables.postedContent,
+      eq(tables.incomingReplies.postedContentId, tables.postedContent.id),
+    )
+    .innerJoin(tables.subreddits, eq(tables.postedContent.subredditId, tables.subreddits.id))
+    .innerJoin(tables.products, eq(tables.postedContent.productId, tables.products.id))
+    .where(isNull(tables.drafts.approvedAt))
+    .orderBy(desc(tables.drafts.createdAt))
+    .limit(50);
+
   const pending = rows;
 
   return (
@@ -50,7 +78,7 @@ export default async function QueuePage() {
         </p>
       </div>
 
-      {pending.length === 0 ? (
+      {pending.length === 0 && followupRows.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
             Queue is empty. Drafts appear here after you click &quot;Draft reply&quot; on an
@@ -59,6 +87,31 @@ export default async function QueuePage() {
         </Card>
       ) : (
         <div className="space-y-4">
+          {followupRows.map((r) => (
+            <DraftEditor
+              key={r.draftId}
+              item={{
+                draftId: r.draftId,
+                content: r.contentEdited ?? r.content,
+                confidence: r.confidence,
+                disclosureIncluded: false,
+                includesLink: false,
+                version: r.version,
+                modelUsed: r.modelUsed,
+                threadTitle: `u/${r.replyAuthor} replied: ${r.replyBody.slice(0, 120)}`,
+                threadBody: `Your comment: ${r.ourContent.slice(0, 200)}`,
+                permalink: r.permalink ?? "#",
+                author: r.replyAuthor,
+                subName: r.subName,
+                productName: r.productName,
+                relevanceScore: null,
+                relevanceReason: null,
+                ruleSummary: r.ruleSummary as RuleSummary | null,
+                dryRun,
+                isFollowup: true,
+              }}
+            />
+          ))}
           {pending.map((r) => (
             <DraftEditor
               key={r.draftId}

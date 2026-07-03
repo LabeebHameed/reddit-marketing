@@ -1,11 +1,13 @@
 import type { JobDefinition } from "./types";
 import { classifyOpportunitiesJob } from "./classify-opportunities";
+import { decideFollowupsJob } from "./decide-followups";
 import { draftContentJob } from "./draft-content";
 import { discoverSubredditsJob } from "./discover-subreddits";
 import { fetchSubRulesJob } from "./fetch-sub-rules";
 import { generateKeywordsJob } from "./generate-keywords";
 import { pollNewPostsJob } from "./poll-new-posts";
 import { postContentJob } from "./post-content";
+import { trackEngagementJob } from "./track-engagement";
 import { searchRedditJob } from "./search-reddit";
 
 /**
@@ -21,4 +23,6 @@ export const jobs: JobDefinition<any>[] = [
   classifyOpportunitiesJob,
   draftContentJob,
   postContentJob,
+  trackEngagementJob,
+  decideFollowupsJob,
 ];

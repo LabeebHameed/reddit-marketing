@@ -28,6 +28,7 @@ export type QueueItem = {
   relevanceReason: string | null;
   ruleSummary: RuleSummary | null;
   dryRun: boolean;
+  isFollowup?: boolean;
 };
 
 export function DraftEditor({ item }: { item: QueueItem }) {
@@ -40,6 +41,9 @@ export function DraftEditor({ item }: { item: QueueItem }) {
     <Card>
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {item.isFollowup && (
+            <Badge className="bg-violet-600 text-white hover:bg-violet-600">follow-up</Badge>
+          )}
           <span className="font-medium text-foreground">r/{item.subName}</span>
           <span>u/{item.author}</span>
           <Badge variant="outline" className="font-normal">{item.productName}</Badge>
@@ -108,19 +112,21 @@ export function DraftEditor({ item }: { item: QueueItem }) {
             <Check className="mr-1 h-3.5 w-3.5" />
             {item.dryRun ? "Approve (dry run)" : "Approve & post"}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() =>
-              startTransition(async () => {
-                await regenerateDraft(item.draftId);
-                toast.success("Regeneration queued");
-              })
-            }
-          >
-            <RefreshCw className="mr-1 h-3.5 w-3.5" /> Regenerate
-          </Button>
+          {!item.isFollowup && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  await regenerateDraft(item.draftId);
+                  toast.success("Regeneration queued");
+                })
+              }
+            >
+              <RefreshCw className="mr-1 h-3.5 w-3.5" /> Regenerate
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
