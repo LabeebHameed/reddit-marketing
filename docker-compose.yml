@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: reddit_marketing
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d reddit_marketing"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      target: deps
+    command: sh -c "npx drizzle-kit migrate"
+    working_dir: /app
+    volumes:
+      - ./src:/app/src
+      - ./drizzle:/app/drizzle
+      - ./drizzle.config.ts:/app/drizzle.config.ts
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/reddit_marketing
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: app
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/reddit_marketing
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY}
+      DRY_RUN: ${DRY_RUN:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build:
+      context: .
+      target: worker
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/reddit_marketing
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY}
+      DRY_RUN: ${DRY_RUN:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
